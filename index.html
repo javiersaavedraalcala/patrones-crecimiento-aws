@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AWS · Cost Patterns</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --border: #e5e5e5;
+      --border2: #d4d4d4;
+      --text: #171717;
+      --sub: #525252;
+      --muted: #a3a3a3;
+      --faint: #f5f5f5;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 3rem 2rem;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      margin-bottom: 2.5rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.7rem;
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 600;
+      letter-spacing: -0.8px;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--sub);
+      font-weight: 400;
+      line-height: 1.6;
+    }
+
+    /* Controls row */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      padding-bottom: 1.2rem;
+    }
+
+    .env-toggle {
+      display: flex;
+      gap: 1px;
+      background: var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      padding: 1px;
+    }
+
+    .env-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 0.45rem 1.1rem;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 5px;
+      transition: all 0.15s;
+    }
+
+    .env-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 500;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Pattern cards */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 1px;
+    }
+
+    .card {
+      background: var(--surface);
+      padding: 1.3rem;
+      cursor: pointer;
+      transition: background 0.12s;
+      position: relative;
+    }
+
+    .card:hover {
+      background: var(--faint);
+    }
+
+    .card.selected {
+      background: var(--faint);
+    }
+
+    .card.selected::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--card-color);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.8rem;
+    }
+
+    .card-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-icon {
+      font-size: 0.95rem;
+    }
+
+    .card-name {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .card-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.55rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--card-color);
+      opacity: 0.9;
+    }
+
+    .spark-wrap {
+      height: 56px;
+      margin-bottom: 0.8rem;
+    }
+
+    .card-desc {
+      font-size: 0.72rem;
+      color: var(--sub);
+      line-height: 1.55;
+    }
+
+    /* Detail panel */
+    .detail {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .detail.open {
+      display: block;
+    }
+
+    .detail-top {
+      padding: 1.1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .detail-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .detail-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    .detail-body {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+    }
+
+    .chart-area {
+      padding: 1.3rem 1.5rem;
+      border-right: 1px solid var(--border);
+    }
+
+    .side-info {
+      padding: 1.3rem 1.5rem;
+    }
+
+    .info-block {
+      margin-bottom: 1.4rem;
+    }
+
+    .info-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .info-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .trigger-item {
+      font-size: 0.73rem;
+      color: var(--sub);
+      padding: 0.3rem 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+    }
+
+    .trigger-item:last-child {
+      border-bottom: none;
+    }
+
+    .trigger-item::before {
+      content: '–';
+      color: var(--muted);
+      flex-shrink: 0;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .stat {
+      background: var(--faint);
+      border: 1px solid var(--border);
+      padding: 0.6rem 0.7rem;
+      border-radius: 5px;
+    }
+
+    .stat-l {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.55rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.2rem;
+    }
+
+    .stat-v {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .risk-badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--sub);
+      background: var(--faint);
+    }
+
+    /* Overlay */
+    .overlay-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.3rem 1.5rem;
+      margin-top: 1rem;
+    }
+
+    .overlay-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.2rem;
+    }
+
+    .overlay-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .overlay-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      justify-content: flex-end;
+    }
+
+    .leg {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--sub);
+    }
+
+    .leg-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    @media (max-width: 840px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .detail-body {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-area {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .controls {
+        flex-direction: column;
+        gap: 0.8rem;
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+
+    <header>
+      <h1>Patrones de comportamiento de costos</h1>
+      <p class="subtitle">Los costos en AWS rara vez crecen de forma lineal. Estos son los 6 patrones más frecuentes.
+      </p>
+    </header>
+
+    <div class="controls">
+      <div class="env-toggle">
+        <button class="env-btn active" onclick="setEnv('dev')" id="ebtn-dev">DEV · $514</button>
+        <button class="env-btn" onclick="setEnv('prod')" id="ebtn-prod">PROD · $1,080</button>
+      </div>
+    </div>
+
+    <!-- Cards -->
+    <div class="grid" id="cards"></div>
+
+    <!-- Detail -->
+    <div class="detail" id="detail">
+      <div class="detail-top">
+        <div class="detail-name" id="d-name">—</div>
+        <div class="detail-meta" id="d-meta">—</div>
+      </div>
+      <div class="detail-body">
+        <div class="chart-area">
+          <canvas id="detailChart" height="220"></canvas>
+        </div>
+        <div class="side-info" id="d-info"></div>
+      </div>
+    </div>
+
+    <!-- Overlay -->
+    <div class="overlay-wrap">
+      <div class="overlay-header">
+        <div>
+          <div class="overlay-title">Vista comparativa · todos los patrones</div>
+          <div class="overlay-sub">18 meses desde la misma base</div>
+        </div>
+        <div class="legend" id="overlay-leg"></div>
+      </div>
+      <canvas id="overlayChart" height="220"></canvas>
+    </div>
+
+
+
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <script>
+    const N = 18;
+    const LBL = Array.from({ length: N }, (_, i) => `M${i + 1}`);
+    const BASES = { dev: 514, prod: 1080 };
+    let env = 'dev';
+    let selected = null;
+    const sparks = {};
+    let dChart = null, oChart = null;
+
+    const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
+
+    const PATTERNS = [
+      {
+        id: 'exp', icon: '↗', name: 'Exponencial', badge: 'Más común',
+        color: '#ef4444',
+        desc: 'Crece mes a mes a tasa compuesta. Cada usuario nuevo atrae más tráfico, más datos, más cómputo.',
+        triggers: ['Crecimiento orgánico sostenido', 'Auto-scaling sin límites', 'BD sin read replicas máximas', 'Logs sin política de retención'],
+        risk: 'Alto', typical: '+15–25%/mes',
+        gen: b => Array.from({ length: N }, (_, i) => Math.round(b * Math.pow(1.18, i)))
+      },
+      {
+        id: 'step', icon: '⌐', name: 'Escalones', badge: 'Scale-ups',
+        color: '#6366f1',
+        desc: 'Periodos estables seguidos de saltos bruscos al activar nuevos servicios o pasar a multi-AZ.',
+        triggers: ['Activación de nueva región', 'Upgrade de instancias RDS', 'Habilitar WAF o Shield', 'Onboarding enterprise'],
+        risk: 'Medio', typical: '+2% estable, saltos +25–40%',
+        gen: b => {
+          const j = [0, 0, 0, .35, 0, 0, 0, .28, 0, 0, 0, .4, 0, 0, 0, .22, 0, 0];
+          let c = b; return Array.from({ length: N }, (_, i) => { c = Math.round(c * (1 + .02 + j[i])); return c; });
+        }
+      },
+      {
+        id: 'sea', icon: '~', name: 'Estacionalidad', badge: 'E-commerce / B2C',
+        color: '#0ea5e9',
+        desc: 'Picos predecibles por calendario. El costo sube en temporadas altas y regresa a la línea base.',
+        triggers: ['Black Friday / Cyber Monday', 'Cierre fiscal trimestral', 'Campañas de marketing masivo', 'Temporada vacacional'],
+        risk: 'Controlable', typical: 'Picos ×2–4 en periodos concretos',
+        gen: b => {
+          const f = [1, .95, .9, 1, 1.05, .95, .9, 1, 1.1, 1.3, 2.2, 1.5, .95, .9, .85, 1, 1.05, .95];
+          return f.map((v, i) => Math.round(b * v * (1 + .04 * i * .2)));
+        }
+      },
+      {
+        id: 'plat', icon: '—', name: 'Plateau', badge: 'Producto maduro',
+        color: '#22c55e',
+        desc: 'Crecimiento inicial que se aplana. Señal de tráfico estable y buena gestión de recursos.',
+        triggers: ['Tráfico de usuarios estabilizado', 'Rightsizing implementado', 'Reserved Instances activas', 'Auto-scaling con límites claros'],
+        risk: 'Bajo', typical: '+3–6% mensual hasta estabilizar',
+        gen: b => {
+          let p = b; return Array.from({ length: N }, (_, i) => {
+            const g = Math.max(.005, .11 * Math.exp(-i * .28));
+            p = Math.round(p * (1 + g)); return p;
+          });
+        }
+      },
+      {
+        id: 'spk', icon: '↑', name: 'Spike', badge: 'Viral / Incidente',
+        color: '#f59e0b',
+        desc: 'Explosión repentina por viralidad, ataque o job en bucle. Sin alertas puede ser devastador.',
+        triggers: ['Contenido viral en redes', 'Ataque DDoS sin protección', 'Lambda o job en bucle infinito', 'Fuga de API key pública'],
+        risk: 'Muy alto (puntual)', typical: '×5–20 por días, luego normaliza',
+        gen: b => {
+          const s = [0, 0, 0, 0, 0, 7, 11, 5, 1.5, 0, 0, 0, 0, 0, 4, 9, 3.5, 0];
+          return s.map((v, i) => Math.round(b * (1 + .04 * i * .25) * (1 + v * .65)));
+        }
+      },
+      {
+        id: 'dec', icon: '↘', name: 'Reducción', badge: 'Post-optimización',
+        color: '#8b5cf6',
+        desc: 'Costos que bajan activamente. Sucede tras contratar Reserved Instances o eliminar recursos idle.',
+        triggers: ['Reserved Instances contratadas', 'Migración a Graviton', 'Eliminación de recursos huérfanos', 'Archivado de datos a S3 Glacier'],
+        risk: 'Positivo', typical: '–5–15% mensual sostenido',
+        gen: b => {
+          const bump = b * 1.4; let vals = [];
+          for (let i = 0; i < N; i++) {
+            const v = i < 2 ? bump : bump * Math.pow(.91, i - 2);
+            vals.push(Math.round(Math.max(v, b * .5)));
+          }
+          return vals;
+        }
+      }
+    ];
+
+    // ── Tooltip / scale defaults ──────────────────────────────────────────────────
+    const TT = {
+      backgroundColor: '#ffffff',
+      borderColor: '#e5e5e5',
+      borderWidth: 1,
+      titleFont: { family: 'JetBrains Mono', size: 10 },
+      bodyFont: { family: 'JetBrains Mono', size: 10 },
+      titleColor: '#a3a3a3',
+      bodyColor: '#171717',
+      padding: 10,
+      boxPadding: 4,
+    };
+
+    const SC = {
+      x: { grid: { color: '#f0f0f0' }, ticks: { font: { family: 'JetBrains Mono', size: 9 }, color: '#a3a3a3' } },
+      y: { grid: { color: '#f5f5f5' }, ticks: { font: { family: 'JetBrains Mono', size: 9 }, color: '#a3a3a3', callback: v => '$' + v.toLocaleString() } }
+    };
+
+    // ── Render cards ──────────────────────────────────────────────────────────────
+    function renderCards() {
+      const base = BASES[env];
+      document.getElementById('cards').innerHTML = PATTERNS.map(p => `
+    <div class="card ${selected === p.id ? 'selected' : ''}"
+         style="--card-color:${p.color}"
+         onclick="pick('${p.id}')">
+      <div class="card-header">
+        <div class="card-label">
+          <span class="card-icon" style="color:${p.color};font-family:'JetBrains Mono',monospace;font-weight:700">${p.icon}</span>
+          <span class="card-name">${p.name}</span>
+        </div>
+        <span class="card-badge">${p.badge}</span>
+      </div>
+      <div class="spark-wrap"><canvas id="sp-${p.id}"></canvas></div>
+      <div class="card-desc">${p.desc}</div>
+    </div>
+  `).join('');
+
+      requestAnimationFrame(() => {
+        PATTERNS.forEach(p => {
+          if (sparks[p.id]) sparks[p.id].destroy();
+          const ctx = document.getElementById(`sp-${p.id}`);
+          if (!ctx) return;
+          const data = p.gen(base);
+          sparks[p.id] = new Chart(ctx, {
+            type: 'line',
+            data: { labels: LBL, datasets: [{ data, borderColor: p.color, borderWidth: 1.5, fill: false, tension: 0.4, pointRadius: 0 }] },
+            options: {
+              responsive: true, animation: false,
+              plugins: { legend: { display: false }, tooltip: { enabled: false } },
+              scales: { x: { display: false }, y: { display: false } }
+            }
+          });
+        });
+      });
+    }
+
+    // ── Pick / detail ─────────────────────────────────────────────────────────────
+    function pick(id) {
+      selected = selected === id ? null : id;
+      renderCards();
+      const panel = document.getElementById('detail');
+      if (!selected) { panel.classList.remove('open'); return; }
+
+      const p = PATTERNS.find(x => x.id === id);
+      const base = BASES[env];
+      const data = p.gen(base);
+      const mMax = Math.max(...data), mMin = Math.min(...data);
+
+      panel.classList.add('open');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      document.getElementById('d-name').innerHTML =
+        `<span style="color:${p.color};font-family:'JetBrains Mono',monospace;margin-right:4px">${p.icon}</span>${p.name}`;
+      document.getElementById('d-meta').textContent =
+        `${env.toUpperCase()} · base ${fmt(base)} · riesgo: ${p.risk}`;
+
+      document.getElementById('d-info').innerHTML = `
+    <div class="info-block">
+      <div class="info-lbl">¿Qué lo causa?</div>
+      ${p.triggers.map(t => `<div class="trigger-item">${t}</div>`).join('')}
+    </div>
+    <div class="info-block">
+      <div class="info-lbl">Estadísticas · 18 meses</div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-l">Mes 12</div>
+          <div class="stat-v" style="color:${p.color}">${fmt(data[11])}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Pico máx</div>
+          <div class="stat-v" style="color:#ef4444">${fmt(mMax)}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Mínimo</div>
+          <div class="stat-v" style="color:#22c55e">${fmt(mMin)}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Patrón</div>
+          <div class="stat-v" style="font-size:0.7rem;color:${p.color}">${p.typical}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+      if (dChart) dChart.destroy();
+      const ctx = document.getElementById('detailChart').getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 230);
+      grad.addColorStop(0, p.color + '18'); grad.addColorStop(1, p.color + '00');
+
+      dChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: LBL, datasets: [
+            {
+              label: 'Proyección', data, borderColor: p.color, backgroundColor: grad, borderWidth: 2, fill: true, tension: 0.4,
+              pointRadius: (c) => c.dataIndex % 3 === 0 ? 3 : 0, pointBackgroundColor: p.color, pointBorderColor: '#fff', pointBorderWidth: 1.5
+            },
+            {
+              label: `Base (${fmt(base)})`, data: Array(N).fill(base), borderColor: '#e5e5e5', borderWidth: 1,
+              borderDash: [4, 3], fill: false, pointRadius: 0, tension: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false }, tooltip: {
+              ...TT, callbacks: {
+                label: c => [' Proyección', ' Base'][c.datasetIndex] + ': ' + fmt(c.raw)
+              }
+            }
+          },
+          scales: SC
+        }
+      });
+    }
+
+    // ── Overlay ───────────────────────────────────────────────────────────────────
+    function drawOverlay() {
+      const base = BASES[env];
+      if (oChart) oChart.destroy();
+      const ctx = document.getElementById('overlayChart').getContext('2d');
+      oChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: LBL,
+          datasets: PATTERNS.map(p => ({
+            label: p.name, data: p.gen(base),
+            borderColor: p.color, backgroundColor: 'transparent',
+            borderWidth: 1.5, fill: false, tension: 0.4, pointRadius: 0,
+            pointHoverRadius: 4,
+          }))
+        },
+        options: {
+          responsive: true,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: false }, tooltip: { ...TT, callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.raw)}` } } },
+          scales: SC
+        }
+      });
+
+      document.getElementById('overlay-leg').innerHTML = PATTERNS.map(p => `
+    <div class="leg">
+      <div class="leg-dot" style="background:${p.color}"></div>
+      ${p.icon} ${p.name}
+    </div>
+  `).join('');
+    }
+
+    // ── ENV ───────────────────────────────────────────────────────────────────────
+    function setEnv(e) {
+      env = e;
+      document.getElementById('ebtn-dev').className = 'env-btn' + (e === 'dev' ? ' active' : '');
+      document.getElementById('ebtn-prod').className = 'env-btn' + (e === 'prod' ? ' active' : '');
+      selected = null;
+      document.getElementById('detail').classList.remove('open');
+      renderCards();
+      drawOverlay();
+    }
+
+    renderCards();
+    drawOverlay();
+  </script>
+</body>
+
+</html>
